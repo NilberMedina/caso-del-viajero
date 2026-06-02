@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🇵🇪 Ruta Mínima Perú — Dijkstra + Algoritmo Genético</title>
+ 
+<style>
+  /* ── Variables ── */
+  :root {
+    --azul:    #1a3a5c;
+    --rojo:    #c0392b;
+    --oro:     #f39c12;
+    --verde:   #27ae60;
+    --morado:  #8e44ad;
+    --gris:    #ecf0f1;
+    --sombra:  0 4px 20px rgba(0,0,0,.18);
+    --radius:  10px;
+  }
+ 
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+ 
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: #f0f4f8;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+ 
+  /* ── Header ── */
+  header {
+    background: var(--azul);
+    color: #fff;
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: var(--sombra);
+    z-index: 10;
+  }
+  header h1 { font-size: 1.15rem; font-weight: 700; }
+  header span { font-size: .85rem; opacity: .75; }
+ 
+  /* ── Layout principal ── */
+  .contenedor {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+ 
+  /* ── Panel lateral ── */
+  .panel {
+    width: 340px;
+    min-width: 320px;
+    background: #fff;
+    box-shadow: var(--sombra);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    z-index: 5;
+  }
+ 
+  /* Pestañas modo */
+  .tabs {
+    display: flex;
+    border-bottom: 2px solid var(--gris);
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 13px 8px;
+    border: none;
+    background: #fff;
+    cursor: pointer;
+    font-size: .82rem;
+    font-weight: 600;
+    color: #888;
+    transition: all .2s;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -2px;
+  }
+  .tab-btn.activo {
+    color: var(--azul);
+    border-bottom-color: var(--azul);
+    background: #f7faff;
+  }
+  .tab-btn:hover:not(.activo) { background: var(--gris); }
+ 
+  /* Contenido de pestaña */
+  .tab-content { display: none; padding: 18px; flex: 1; }
+  .tab-content.activo { display: flex; flex-direction: column; gap: 14px; }
+ 
+  label { font-size: .8rem; font-weight: 600; color: #555; display: block; margin-bottom: 4px; }
+ 
+  select, input[type=range] {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1.5px solid #ddd;
+    border-radius: var(--radius);
+    font-size: .88rem;
+    background: #fafafa;
+    color: #333;
+    outline: none;
+    transition: border .2s;
+  }
+  select:focus { border-color: var(--azul); }
+ 
+  /* Multiselect AG */
+  .multiselect {
+    border: 1.5px solid #ddd;
+    border-radius: var(--radius);
+    max-height: 150px;
+    overflow-y: auto;
+    padding: 6px;
+    background: #fafafa;
+  }
+  .multiselect label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 3px 4px;
+    font-weight: 400;
+    color: #333;
+    cursor: pointer;
+    border-radius: 5px;
+  }
+  .multiselect label:hover { background: #eef2ff; }
+  .multiselect input[type=checkbox] { accent-color: var(--morado); }
+ 
+  /* Parámetros AG colapsables */
+  .params-toggle {
+    background: none;
+    border: none;
+    font-size: .8rem;
+    color: var(--azul);
+    cursor: pointer;
+    text-decoration: underline;
+    padding: 0;
+    text-align: left;
+  }
+  .params-box { display: none; flex-direction: column; gap: 10px; }
+  .params-box.visible { display: flex; }
+ 
+  .param-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .param-row label { margin: 0; white-space: nowrap; }
+  .param-row span { font-size: .78rem; font-weight: 700; color: var(--morado); min-width: 32px; text-align: right; }
+ 
+  /* Botones */
+  .btn {
+    padding: 11px;
+    border: none;
+    border-radius: var(--radius);
+    font-size: .9rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all .2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+  }
+  .btn-dijkstra { background: var(--azul); color: #fff; }
+  .btn-dijkstra:hover { background: #102a45; }
+  .btn-ag       { background: var(--morado); color: #fff; }
+  .btn-ag:hover { background: #6c3483; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+ 
+  /* Resultados */
+  .resultado {
+    background: var(--gris);
+    border-radius: var(--radius);
+    padding: 14px;
+    font-size: .83rem;
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .resultado.visible { display: flex; }
+ 
+  .res-titulo {
+    font-weight: 700;
+    font-size: .9rem;
+    color: var(--azul);
+    border-bottom: 1px solid #ccc;
+    padding-bottom: 6px;
+  }
+  .res-titulo.morado { color: var(--morado); }
+ 
+  .res-stat { display: flex; justify-content: space-between; }
+  .res-stat span:first-child { color: #666; }
+  .res-stat strong { color: #222; }
+ 
+  .tramos-lista {
+    max-height: 180px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .tramo-item {
+    display: flex;
+    justify-content: space-between;
+    font-size: .78rem;
+    padding: 3px 6px;
+    border-radius: 5px;
+    background: #fff;
+  }
+  .tramo-item:nth-child(even) { background: #f5f5f5; }
+ 
+  /* Progreso AG */
+  .progreso {
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+    background: #fdf0ff;
+    border-radius: var(--radius);
+    border: 1px solid #d4a8e8;
+  }
+  .progreso.visible { display: flex; }
+  .barra-outer { background: #e0c8f0; border-radius: 20px; height: 8px; overflow: hidden; }
+  .barra-inner { height: 100%; background: var(--morado); border-radius: 20px; transition: width .3s; width: 0%; }
+  .prog-texto { font-size: .78rem; color: var(--morado); font-weight: 600; }
+ 
+  .error-msg {
+    background: #fdecea;
+    color: var(--rojo);
+    padding: 10px;
+    border-radius: var(--radius);
+    font-size: .82rem;
+    display: none;
+  }
+  .error-msg.visible { display: block; }
+ 
+  /* ── Mapa ── */
+  #mapa { flex: 1; }
+ 
+  /* ── Leyenda ── */
+  .leyenda {
+    position: absolute;
+    bottom: 28px;
+    right: 10px;
+    background: rgba(255,255,255,.95);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    font-size: .78rem;
+    box-shadow: var(--sombra);
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .leyenda-item { display: flex; align-items: center; gap: 7px; }
+  .leyenda-linea { width: 28px; height: 4px; border-radius: 2px; }
+ 
+  /* Spinner */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner {
+    width: 18px; height: 18px;
+    border: 3px solid rgba(255,255,255,.4);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+</style>
+</head>
+<body>
+ 
+<header>
+  <span style="font-size:1.6rem">🇵🇪</span>
+  <div>
+    <h1>Ruta Mínima Perú</h1>
+    <span>Dijkstra + Algoritmo Genético (TSP)</span>
+  </div>
+</header>
+ 
+<div class="contenedor">
+ 
+  <!-- ══ PANEL LATERAL ══ -->
+  <div class="panel">
+ 
+    <!-- Pestañas -->
+    <div class="tabs">
+      <button class="tab-btn activo" onclick="cambiarTab('dijkstra', this)">
+        🔵 Dijkstra
+      </button>
+      <button class="tab-btn" onclick="cambiarTab('ag', this)">
+        🧬 Viajero (AG)
+      </button>
+    </div>
+ 
+    <!-- ══ PESTAÑA DIJKSTRA ══ -->
+    <div id="tab-dijkstra" class="tab-content activo">
+ 
+      <div>
+        <label>Ciudad de Origen</label>
+        <select id="origen">
+          <option value="">— Selecciona —</option>
+          {% for c in capitales_json|default:"[]" %}{% endfor %}
+        </select>
+      </div>
+ 
+      <div>
+        <label>Ciudad de Destino</label>
+        <select id="destino">
+          <option value="">— Selecciona —</option>
+        </select>
+      </div>
+ 
+      <button class="btn btn-dijkstra" id="btn-dijkstra" onclick="calcularDijkstra()">
+        <span>🔍 Calcular Ruta Óptima</span>
+      </button>
+ 
+      <div class="error-msg" id="error-dijkstra"></div>
+ 
+      <div class="resultado" id="res-dijkstra">
+        <div class="res-titulo">📍 Ruta Dijkstra</div>
+        <div class="res-stat">
+          <span>Distancia total</span>
+          <strong id="dij-distancia">—</strong>
+        </div>
+        <div class="res-stat">
+          <span>Pasos intermedios</span>
+          <strong id="dij-pasos">—</strong>
+        </div>
+        <div class="res-stat">
+          <span>Camino</span>
+          <strong id="dij-camino" style="font-size:.75rem;text-align:right;max-width:65%">—</strong>
+        </div>
+      </div>
+ 
+    </div><!-- /tab-dijkstra -->
+ 
+    <!-- ══ PESTAÑA AG ══ -->
+    <div id="tab-ag" class="tab-content">
+ 
+      <div>
+        <label>Ciudades a recorrer</label>
+        <div style="display:flex;gap:8px;margin-bottom:6px">
+          <button class="params-toggle" onclick="marcarTodas(true)">Todas</button>
+          <button class="params-toggle" onclick="marcarTodas(false)">Ninguna</button>
+        </div>
+        <div class="multiselect" id="lista-ciudades">
+          <!-- Generado por JS -->
+        </div>
+      </div>
+ 
+      <!-- Parámetros colapsables -->
+      <button class="params-toggle" onclick="toggleParams()">⚙️ Parámetros del AG ▾</button>
+      <div class="params-box" id="params-box">
+ 
+        <div>
+          <div class="param-row">
+            <label>Población</label>
+            <span id="val-pob">100</span>
+          </div>
+          <input type="range" id="pob" min="50" max="300" step="10" value="100"
+                 oninput="document.getElementById('val-pob').textContent=this.value">
+        </div>
+ 
+        <div>
+          <div class="param-row">
+            <label>Generaciones</label>
+            <span id="val-gen">400</span>
+          </div>
+          <input type="range" id="gen" min="100" max="1000" step="50" value="400"
+                 oninput="document.getElementById('val-gen').textContent=this.value">
+        </div>
+ 
+        <div>
+          <div class="param-row">
+            <label>Tasa de cruce</label>
+            <span id="val-cruce">0.85</span>
+          </div>
+          <input type="range" id="cruce" min="0.5" max="1" step="0.05" value="0.85"
+                 oninput="document.getElementById('val-cruce').textContent=parseFloat(this.value).toFixed(2)">
+        </div>
+ 
+        <div>
+          <div class="param-row">
+            <label>Tasa de mutación</label>
+            <span id="val-mut">0.15</span>
+          </div>
+          <input type="range" id="mut" min="0.01" max="0.5" step="0.01" value="0.15"
+                 oninput="document.getElementById('val-mut').textContent=parseFloat(this.value).toFixed(2)">
+        </div>
+ 
+      </div><!-- /params-box -->
+ 
+      <button class="btn btn-ag" id="btn-ag" onclick="calcularAG()">
+        <span>🧬 Ejecutar Algoritmo Genético</span>
+      </button>
+ 
+      <!-- Barra de progreso (simulada) -->
+      <div class="progreso" id="progreso-ag">
+        <div class="prog-texto" id="prog-texto">Ejecutando AG…</div>
+        <div class="barra-outer"><div class="barra-inner" id="barra"></div></div>
+      </div>
+ 
+      <div class="error-msg" id="error-ag"></div>
+ 
+      <div class="resultado" id="res-ag">
+        <div class="res-titulo morado">🧬 Tour Óptimo (AG)</div>
+        <div class="res-stat">
+          <span>Distancia total</span>
+          <strong id="ag-distancia">—</strong>
+        </div>
+        <div class="res-stat">
+          <span>Ciudades</span>
+          <strong id="ag-ciudades">—</strong>
+        </div>
+        <div class="res-stat">
+          <span>Tiempo cómputo</span>
+          <strong id="ag-tiempo">—</strong>
+        </div>
+        <div style="font-size:.78rem;font-weight:600;color:#555;margin-top:4px">Tramos:</div>
+        <div class="tramos-lista" id="ag-tramos"></div>
+      </div>
+ 
+    </div><!-- /tab-ag -->
+ 
+  </div><!-- /panel -->
+ 
+  <!-- ══ MAPA ══ -->
+  <div id="mapa"></div>
+ 
+</div><!-- /contenedor -->
+ 
+<!-- Leyenda -->
+<div class="leyenda">
+  <div style="font-weight:700;font-size:.8rem;margin-bottom:2px">Leyenda</div>
+  <div class="leyenda-item">
+    <div class="leyenda-linea" style="background:var(--azul)"></div>
+    <span>Dijkstra — ruta mínima</span>
+  </div>
+  <div class="leyenda-item">
+    <div class="leyenda-linea" style="background:var(--morado)"></div>
+    <span>Viajero (AG) — tour TSP</span>
+  </div>
+</div>
+ 
+<!-- Google Maps -->
+<script>
+// ══════════════════════════════════════
+//  DATOS DE CAPITALES (desde Django)
+// ══════════════════════════════════════
+const CAPITALES_JSON = {{ capitales_json|safe }};
+ 
+let mapa, polilíneaDijkstra = null, polilíneaAG = null;
+let marcadoresDijkstra = [], marcadoresAG = [];
+ 
+// ══════════════════════════════════════
+//  INICIAR MAPA
+// ══════════════════════════════════════
+function initMap() {
+  mapa = new google.maps.Map(document.getElementById("mapa"), {
+    center: { lat: -9.19, lng: -75.0 },
+    zoom: 6,
+    mapTypeId: "roadmap",
+    styles: [
+      { featureType: "water", stylers: [{ color: "#a8d5e2" }] },
+      { featureType: "landscape", stylers: [{ color: "#f5f1eb" }] },
+    ],
+  });
+ 
+  poblarSelects();
+  poblarCheckboxes();
+}
+ 
+// ══════════════════════════════════════
+//  POBLAR SELECTS (Dijkstra)
+// ══════════════════════════════════════
+function poblarSelects() {
+  const origen  = document.getElementById("origen");
+  const destino = document.getElementById("destino");
+  CAPITALES_JSON.forEach(c => {
+    origen.add(new Option(c, c));
+    destino.add(new Option(c, c));
+  });
+}
+ 
+// ══════════════════════════════════════
+//  POBLAR CHECKBOXES (AG)
+// ══════════════════════════════════════
+function poblarCheckboxes() {
+  const cont = document.getElementById("lista-ciudades");
+  CAPITALES_JSON.forEach(c => {
+    const lbl = document.createElement("label");
+    lbl.innerHTML = `<input type="checkbox" value="${c}" checked> ${c}`;
+    cont.appendChild(lbl);
+  });
+}
+ 
+function marcarTodas(val) {
+  document.querySelectorAll("#lista-ciudades input[type=checkbox]")
+    .forEach(cb => cb.checked = val);
+}
+ 
+// ══════════════════════════════════════
+//  TABS
+// ══════════════════════════════════════
+function cambiarTab(tab, btn) {
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("activo"));
+  document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("activo"));
+  btn.classList.add("activo");
+  document.getElementById("tab-" + tab).classList.add("activo");
+}
+ 
+function toggleParams() {
+  document.getElementById("params-box").classList.toggle("visible");
+}
+ 
+// ══════════════════════════════════════
+//  LIMPIAR MAPA
+// ══════════════════════════════════════
+function limpiarDijkstra() {
+  if (polilíneaDijkstra) { polilíneaDijkstra.setMap(null); polilíneaDijkstra = null; }
+  marcadoresDijkstra.forEach(m => m.setMap(null));
+  marcadoresDijkstra = [];
+}
+ 
+function limpiarAG() {
+  if (polilíneaAG) { polilíneaAG.setMap(null); polilíneaAG = null; }
+  marcadoresAG.forEach(m => m.setMap(null));
+  marcadoresAG = [];
+}
+ 
+function mostrarError(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.classList.add("visible");
+}
+function ocultarError(id) {
+  document.getElementById(id).classList.remove("visible");
+}
+ 
+// ══════════════════════════════════════
+//  DIJKSTRA
+// ══════════════════════════════════════
+async function calcularDijkstra() {
+  const origen  = document.getElementById("origen").value;
+  const destino = document.getElementById("destino").value;
+  const btn     = document.getElementById("btn-dijkstra");
+ 
+  ocultarError("error-dijkstra");
+  document.getElementById("res-dijkstra").classList.remove("visible");
+ 
+  if (!origen || !destino) { mostrarError("error-dijkstra", "Selecciona origen y destino."); return; }
+  if (origen === destino)   { mostrarError("error-dijkstra", "Origen y destino deben ser diferentes."); return; }
+ 
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div> Calculando…';
+ 
+  try {
+    const resp = await fetch("/calcular/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ origen, destino }),
+    });
+    const data = await resp.json();
+ 
+    if (!resp.ok) { mostrarError("error-dijkstra", data.error || "Error al calcular."); return; }
+ 
+    // Dibujar en mapa
+    limpiarDijkstra();
+    const coords = data.ruta_coords.map(p => ({ lat: p.lat, lng: p.lng }));
+ 
+    polilíneaDijkstra = new google.maps.Polyline({
+      path: coords,
+      geodesic: true,
+      strokeColor: "#1a3a5c",
+      strokeWeight: 4,
+      strokeOpacity: .85,
+      icons: [{
+        icon: { path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale: 4 },
+        offset: "100%", repeat: "120px",
+      }],
+      map: mapa,
+    });
+ 
+    data.ruta_coords.forEach((p, i) => {
+      const m = new google.maps.Marker({
+        position: { lat: p.lat, lng: p.lng },
+        map: mapa,
+        title: p.departamento,
+        label: {
+          text: String(i + 1),
+          color: "#fff",
+          fontSize: "11px",
+          fontWeight: "bold",
+        },
+        icon: {
+          path: google.maps.SymbolPath.CIRCLE,
+          scale: 12,
+          fillColor: i === 0 ? "#f39c12" : i === data.ruta_coords.length - 1 ? "#c0392b" : "#1a3a5c",
+          fillOpacity: 1,
+          strokeColor: "#fff",
+          strokeWeight: 2,
+        },
+      });
+      marcadoresDijkstra.push(m);
+    });
+ 
+    // Ajustar zoom
+    const bounds = new google.maps.LatLngBounds();
+    coords.forEach(c => bounds.extend(c));
+    mapa.fitBounds(bounds);
+ 
+    // Resultado
+    document.getElementById("dij-distancia").textContent = data.distancia_km.toLocaleString() + " km";
+    document.getElementById("dij-pasos").textContent     = data.pasos;
+    document.getElementById("dij-camino").textContent    = data.camino.join(" → ");
+    document.getElementById("res-dijkstra").classList.add("visible");
+ 
+  } catch (e) {
+    mostrarError("error-dijkstra", "Error de conexión.");
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<span>🔍 Calcular Ruta Óptima</span>';
+  }
+}
+ 
+// ══════════════════════════════════════
+//  ALGORITMO GENÉTICO (TSP)
+// ══════════════════════════════════════
+let intervaloProgreso = null;
+ 
+function simularProgreso(numGen) {
+  const barra   = document.getElementById("barra");
+  const texto   = document.getElementById("prog-texto");
+  const duracion = Math.min(numGen * 4, 8000); // aprox. ms
+  const pasos   = 60;
+  let paso = 0;
+  document.getElementById("progreso-ag").classList.add("visible");
+  intervaloProgreso = setInterval(() => {
+    paso++;
+    const pct = Math.min((paso / pasos) * 95, 95);
+    barra.style.width = pct + "%";
+    texto.textContent = `Ejecutando AG… generación ${Math.round(pct / 100 * numGen)} / ${numGen}`;
+    if (paso >= pasos) clearInterval(intervaloProgreso);
+  }, duracion / pasos);
+}
+ 
+function terminarProgreso() {
+  clearInterval(intervaloProgreso);
+  document.getElementById("barra").style.width = "100%";
+  document.getElementById("prog-texto").textContent = "✓ Completado";
+  setTimeout(() => {
+    document.getElementById("progreso-ag").classList.remove("visible");
+    document.getElementById("barra").style.width = "0%";
+  }, 1200);
+}
+ 
+async function calcularAG() {
+  const checkboxes = document.querySelectorAll("#lista-ciudades input:checked");
+  const ciudades   = Array.from(checkboxes).map(cb => cb.value);
+  const btn        = document.getElementById("btn-ag");
+  const numGen     = parseInt(document.getElementById("gen").value);
+ 
+  ocultarError("error-ag");
+  document.getElementById("res-ag").classList.remove("visible");
+ 
+  if (ciudades.length < 3) {
+    mostrarError("error-ag", "Selecciona al menos 3 ciudades.");
+    return;
+  }
+ 
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div> Ejecutando AG…';
+  simularProgreso(numGen);
+ 
+  try {
+    const resp = await fetch("/tsp/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ciudades,
+        tamano_poblacion: parseInt(document.getElementById("pob").value),
+        num_generaciones: numGen,
+        tasa_cruce:  parseFloat(document.getElementById("cruce").value),
+        tasa_mutacion: parseFloat(document.getElementById("mut").value),
+      }),
+    });
+    const data = await resp.json();
+    terminarProgreso();
+ 
+    if (!resp.ok) { mostrarError("error-ag", data.error || "Error en AG."); return; }
+ 
+    // Dibujar en mapa
+    limpiarAG();
+    const coords = data.ruta_coords.map(p => ({ lat: p.lat, lng: p.lng }));
+ 
+    polilíneaAG = new google.maps.Polyline({
+      path: coords,
+      geodesic: true,
+      strokeColor: "#8e44ad",
+      strokeWeight: 3,
+      strokeOpacity: .9,
+      icons: [{
+        icon: { path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale: 3 },
+        offset: "100%", repeat: "100px",
+      }],
+      map: mapa,
+    });
+ 
+    data.ruta_coords.slice(0, -1).forEach((p, i) => {
+      const m = new google.maps.Marker({
+        position: { lat: p.lat, lng: p.lng },
+        map: mapa,
+        title: `${i + 1}. ${p.departamento}`,
+        label: {
+          text: String(i + 1),
+          color: "#fff",
+          fontSize: "10px",
+          fontWeight: "bold",
+        },
+        icon: {
+          path: google.maps.SymbolPath.CIRCLE,
+          scale: 11,
+          fillColor: i === 0 ? "#f39c12" : "#8e44ad",
+          fillOpacity: 1,
+          strokeColor: "#fff",
+          strokeWeight: 2,
+        },
+      });
+      marcadoresAG.push(m);
+    });
+ 
+    const bounds = new google.maps.LatLngBounds();
+    coords.forEach(c => bounds.extend(c));
+    mapa.fitBounds(bounds);
+ 
+    // Resultados
+    document.getElementById("ag-distancia").textContent = data.distancia_total.toLocaleString() + " km";
+    document.getElementById("ag-ciudades").textContent  = data.mejor_ruta.length + " ciudades";
+    document.getElementById("ag-tiempo").textContent    = data.tiempo_seg + " seg";
+ 
+    const tramosDiv = document.getElementById("ag-tramos");
+    tramosDiv.innerHTML = "";
+    data.tramos.forEach(t => {
+      const div = document.createElement("div");
+      div.className = "tramo-item";
+      div.innerHTML = `<span>${t.de} → ${t.a}</span><strong>${t.distancia_km.toLocaleString()} km</strong>`;
+      tramosDiv.appendChild(div);
+    });
+ 
+    document.getElementById("res-ag").classList.add("visible");
+ 
+  } catch (e) {
+    terminarProgreso();
+    mostrarError("error-ag", "Error de conexión.");
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<span>🧬 Ejecutar Algoritmo Genético</span>';
+  }
+}
+</script>
+ 
+<script async defer
+  src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_key }}&callback=initMap">
+</script>
+ 
+</body>
+</html>
